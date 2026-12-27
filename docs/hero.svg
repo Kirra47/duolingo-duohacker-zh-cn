@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-label="多邻国助手 DuoHacker 简体中文本地化版">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08120F"/>
+      <stop offset="0.45" stop-color="#0E2119"/>
+      <stop offset="1" stop-color="#07100D"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#1E5C41" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#0A1512" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF7DA"/>
+      <stop offset="0.35" stop-color="#F3D07C"/>
+      <stop offset="0.62" stop-color="#C89B2E"/>
+      <stop offset="1" stop-color="#FFEFC0"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F7DA8E" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#D9AE4C" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#C89B2E" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C89B2E" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#F3D07C" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#C89B2E" stop-opacity="0"/>
+    </linearGradient>
+    <g id="feather">
+      <path d="M0 -8 C -52 -15 -108 -10 -150 0 C -108 10 -52 13 0 8 Z"/>
+    </g>
+    <g id="wingShape">
+      <use href="#feather" transform="rotate(4) scale(1.00)"/>
+      <use href="#feather" transform="rotate(21) scale(0.94)"/>
+      <use href="#feather" transform="rotate(38) scale(0.84)"/>
+      <use href="#feather" transform="rotate(55) scale(0.70)"/>
+      <use href="#feather" transform="rotate(71) scale(0.54)"/>
+      <ellipse cx="-8" cy="2" rx="16" ry="13" transform="rotate(30)"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <rect width="1200" height="300" fill="url(#halo)"/>
+
+  <g fill="url(#wing)" stroke="#F7DA8E" stroke-opacity="0.12" stroke-width="1">
+    <use href="#wingShape" transform="translate(268 176) scale(0.66)"/>
+    <use href="#wingShape" transform="translate(932 176) scale(-0.66 0.66)"/>
+  </g>
+
+  <rect x="0" y="0.5" width="1200" height="1" fill="url(#hair)"/>
+  <rect x="0" y="298.5" width="1200" height="1" fill="url(#hair)"/>
+
+  <g font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',system-ui,sans-serif" text-anchor="middle">
+    <text x="600" y="84" font-size="13" letter-spacing="9" fill="#8FA79B">DUOLINGO DUOHACKER · ZH-CN FORK</text>
+
+    <text x="600" y="163" font-size="62" font-weight="700" letter-spacing="10" fill="url(#gold)">多邻国助手</text>
+
+    <text x="600" y="206" font-size="17" letter-spacing="4" fill="#C3D4C9">简体中文本地化版 · 只在本机浏览器运行</text>
+
+    <g transform="translate(600 246)">
+      <rect x="-172" y="-15" width="344" height="30" rx="15" fill="#0B1A14" stroke="#2C4A3B"/>
+      <text x="0" y="6" font-size="13" letter-spacing="3" fill="#E4C87F">zh.12 · 48 TESTS · BY-NC-ND 4.0</text>
+    </g>
+  </g>
+</svg>

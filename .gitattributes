@@ -1,0 +1,5 @@
+# 统一 LF：脚本按字节比对，避免 Windows 检出把整份文件改写成 CRLF 造成假 diff。
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
