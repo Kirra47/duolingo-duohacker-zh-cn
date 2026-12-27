@@ -52,7 +52,7 @@
 // @name:ur             Duolingo DuoHacker
 
 // @namespace           https://github.com/DuoHacker/DuoHacker
-// @version             2026.07.31-zh.12
+// @version             2026.07.31-zh.13
 // @description         Duolingo 辅助工具——刷取 XP、宝石和连续学习记录，并在客户端解锁 Duolingo Max。
 // @description:vi      Công cụ hack Duolingo #1 - Farm XP, Gems, Streaks và mở khóa Duolingo Max miễn phí.
 // @description:zh-CN   最强 Duolingo 辅助工具 - 自动刷 XP、宝石、连胜，免费解锁 Duolingo Max。
@@ -2186,7 +2186,7 @@
 
 
             <div class="DH_HStack_Auto" style="justify-content:flex-end;">
-                <p class="DH_T2 DH_NoSel" id="DH_Version_Txt" style="color:rgb(var(--DH-blue));font-weight:700;cursor:pointer;">v2026.07.31-zh.12</p>
+                <p class="DH_T2 DH_NoSel" id="DH_Version_Txt" style="color:rgb(var(--DH-blue));font-weight:700;cursor:pointer;">v2026.07.31-zh.13</p>
             </div>
         </div>
 
@@ -4162,18 +4162,27 @@
             const anonymous = options.anonymous === true;
             const key = method === 'GET' ? JSON.stringify([url, headers, anonymous]) : null;
             if (key && _pendingReads.has(key)) return _pendingReads.get(key);
-            const request = new Promise((res, rej) => GM_xmlhttpRequest({
-                method,
-                url,
-                headers,
-                anonymous,
-                data: data ? JSON.stringify(data) : null,
-                onload: r => res(r),
+            let handle = null;
+            const request = new Promise((res, rej) => {
+                handle = GM_xmlhttpRequest({
+                    method,
+                    url,
+                    headers,
+                    anonymous,
+                    data: data ? JSON.stringify(data) : null,
+                    onload: r => res(r),
                     onerror: () => rej(new Error('网络错误')),
-                timeout: _TIMEOUT.request,
-                    ontimeout: () => rej(new Error('请求超时'))
-            }));
-            if (!key) return request;
+                    timeout: _TIMEOUT.request,
+                    ontimeout: () => rej(new Error('请求超时')),
+                    onabort: () => rej(new Error('请求已取消'))
+                });
+            });
+            // 非 GET 不参与合并，调用方可在需要时中止在途请求（如停止经验任务）。
+            // 被合并的 GET 返回共享 Promise，不暴露 abort，避免误伤其他读取方。
+            if (!key) {
+                try { request.abort = () => { try { handle && handle.abort && handle.abort(); } catch {} }; } catch {}
+                return request;
+            }
             const pending = request.finally(() => _pendingReads.delete(key));
             _pendingReads.set(key, pending);
             return pending;
@@ -4247,6 +4256,14 @@
 
         /* ── Changelog Popup -*/
         const _CHANGELOG = [{
+            version: '2026.07.31-zh.13',
+            changes: [
+                '修复经验任务到点不停：服务器核对连续 3 次没有确认新增经验时自动停止并说明原因，不再无限重刷',
+                '服务器核对缺少 totalXp 字段时按“无法核对”处理（接受本地计数），不再误当作 0 进度',
+                '点“停止”立即中止在途的故事提交请求；等待间隔改为每 200ms 检查停止标记，不再睡满整段延迟',
+                '新增 7 项经验任务循环测试：到点停止、无进展自动停止、缺字段降级、部分进度补差、停止即中止、无限模式',
+            ]
+        }, {
             version: '2026.07.31-zh.12',
             changes: [
                 '放宽请求超时以适配高延迟网络：普通请求 30 秒、补签每步 30 秒、一键检测单请求 20 秒 / 整次 60 秒',
@@ -4836,6 +4853,10 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
             const MIN = 30, MAX = 499;
             const _isInfXP = txp >= 99999;
             let cur = 0, earned = 0, consecutiveFailures = 0;
+            let verifiedBase = 0;   // 服务器已确认的净增经验
+            let noProgress = 0;     // 服务器核对连续无进展次数（最多 3 次）
+            let stopReason = '';    // 非用户主动停止时的自动停止原因
+            let pendingStory = null;
             const xpBefore = _user?.totalXp || 0;
             _setBtnRunning('DH_XP_Btn');
             function _xpLive() {
@@ -4856,9 +4877,29 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                 if (wrap) wrap.style.opacity = '';
             }
 
+            // 可被“停止”打断的等待：每 200ms 检查一次 _running，不再睡满整个延迟。
+            const _xpPause = async ms => {
+                const until = Date.now() + Math.max(0, Number(ms) || 0);
+                while (_running && Date.now() < until) await _sleep(Math.min(200, Math.max(20, until - Date.now())));
+            };
+
+            // 只读服务器 totalXp；不可用（非 200 / 解析失败 / 字段缺失）返回 null，由调用方按“无法核对”处理。
+            const _serverGained = async () => {
+                try {
+                    const vr = await _gm('GET', `https://www.duolingo.com/2017-06-30/users/${_sub}?fields=totalXp,gems`);
+                    if (vr.status !== 200) return null;
+                    const vd = JSON.parse(vr.responseText);
+                    const total = Number(vd && vd.totalXp);
+                    if (!Number.isFinite(total)) return null;
+                    if (_user) { _user.totalXp = total; _user.gems = vd.gems ?? _user.gems; _renderUser(_user); }
+                    return Math.max(0, total - xpBefore);
+                } catch { return null; }
+            };
+
             // Outer loop: after inner loop finishes, server-verify actual XP.
             // If server confirmed < target (server sometimes awards less than awardedXp field suggests),
             // update earned to server value and re-enter inner loop to farm the remaining gap.
+            // zh.13: 服务器多次核对都没有新增时自动停止，避免“到了目标还永远刷下去”。
             outer:
             while (_running) {
                 // Inner loop: farm based on local earned estimate
@@ -4881,7 +4922,21 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                     if (nextAmount < MIN) nextAmount = MIN;
 
                     const bonus = Math.max(0, nextAmount - MIN);
-                    const awarded = await _storyXP(bonus);
+
+                    // 停止时立即中止在途的故事提交请求，不必等满超时。
+                    let awarded = 0;
+                    const stopWatch = setInterval(() => {
+                        if (!_running && pendingStory) { try { pendingStory.abort && pendingStory.abort(); } catch {} }
+                    }, 150);
+                    try {
+                        awarded = await _storyXP(bonus, req => {
+                            pendingStory = req;
+                            if (!_running) { try { req.abort && req.abort(); } catch {} }
+                        });
+                    } finally {
+                        clearInterval(stopWatch);
+                        pendingStory = null;
+                    }
 
                     if (!_running) break outer;
 
@@ -4898,14 +4953,14 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                             _running = false;
                             break outer;
                         }
-                        await _sleep(2000);
+                        await _xpPause(2000);
                         continue;
                     }
 
                     if (_isInfXP) { _xpLive(); }
                     else { _setBtnProgress('DH_XP_Btn', Math.floor(Math.min(100, (earned / txp) * 100))); }
 
-                    await _sleep(_delay);
+                    await _xpPause(_delay);
                 }
 
                 // Infinite mode or stopped — skip verify, exit
@@ -4914,29 +4969,35 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                 // Server verify: check actual XP applied vs local estimate.
                 // Server can apply less XP than awardedXp response field → gap.
                 if (_sub && _jwt) {
-                    try {
-                        const vr = await _gm('GET', `https://www.duolingo.com/2017-06-30/users/${_sub}?fields=totalXp,gems`);
-                        if (vr.status === 200) {
-                            const vd = JSON.parse(vr.responseText);
-                            const serverGained = Math.max(0, (vd.totalXp || 0) - xpBefore);
-                            if (_user) { _user.totalXp = vd.totalXp || _user.totalXp; _user.gems = vd.gems ?? _user.gems; _renderUser(_user); }
-
-                            if (serverGained >= txp) { earned = serverGained; break outer; }
-
-                            const gap = txp - serverGained;
-                            if (gap < MIN) { earned = serverGained; break outer; }
-
-                            // Server confirmed less — reset earned to actual, re-enter inner loop
-                            earned = serverGained;
+                    let serverGained = await _serverGained();
+                    // 首次核对没有进展时，给服务器一点同步时间再核对最多 2 次；期间不重复提交课程。
+                    while (_running && serverGained !== null && serverGained < txp && txp - serverGained >= MIN && serverGained <= verifiedBase && noProgress < 3) {
+                        noProgress++;
+                        if (noProgress >= 3) break;
+                        await _xpPause(1500);
+                        if (!_running) break;
+                        serverGained = await _serverGained();
+                    }
+                    if (!_running) break outer;
+                    if (serverGained !== null) {
+                        earned = Math.max(serverGained, verifiedBase);
+                        if (serverGained >= txp || txp - serverGained < MIN) { earned = serverGained; break outer; }
+                        if (serverGained > verifiedBase) {
+                            verifiedBase = serverGained;
+                            noProgress = 0;
                             continue outer;
                         }
-                    } catch {}
+                        if (noProgress >= 3) {
+                            stopReason = '服务器连续 3 次核对都没有确认新增经验（可能已达每日上限、账号受限或接口已变更）。本次确认 +' + earned.toLocaleString() + ' XP。';
+                            break outer;
+                        }
+                    }
                 }
-                break outer; // verify failed, accept local count
+                break outer; // verify failed/unavailable, accept local count
             }
 
             // Final server sync for accurate notification
-            if (earned > 0 && _sub && _jwt) {
+            if (!stopReason && earned > 0 && _sub && _jwt) {
                 try {
                     const vr = await _gm('GET', `https://www.duolingo.com/2017-06-30/users/${_sub}?fields=totalXp,gems`);
                     if (vr.status === 200) {
@@ -4947,12 +5008,16 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                     }
                 } catch {}
             }
-            if (_running) {
+            if (_running && !stopReason) {
                 _xpLiveReset();
                 _setBtnDone('DH_XP_Btn', _t('btn_done'));
                 _notif('✅', _t('notif_xp_done_title'), _t('notif_xp_done_body', earned.toLocaleString(), cur));
                 setTimeout(_connect, 1500);
                 setTimeout(() => _resetBtn('DH_XP_Btn', _t('btn_get')), 3000);
+            } else if (stopReason) {
+                _xpLiveReset();
+                _resetBtn('DH_XP_Btn', _t('btn_get'));
+                _notif('⚠️', '经验任务已自动停止', stopReason, 10);
             } else {
                 _xpLiveReset();
                 if (_isInfXP) {
@@ -4963,12 +5028,12 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                 _resetBtn('DH_XP_Btn', _t('btn_get'));
             }
         }
-
-        async function _storyXP(hh) {
+        async function _storyXP(hh, onRequest) {
             try {
                 const now = Math.floor(Date.now() / 1000),
                     dur = Math.floor(Math.random() * 121 + 300);
-                const r = await _gm('POST', 'https://stories.duolingo.com/api2/stories/fr-en-le-passeport/complete', {
+                // onRequest 拿到可中止的请求句柄：用户点“停止”时由 _farmXP 立即 abort，而不是等请求自己超时。
+                const req = _gm('POST', 'https://stories.duolingo.com/api2/stories/fr-en-le-passeport/complete', {
                     awardXp: true,
                     completedBonusChallenge: true,
                     fromLanguage: 'fr',
@@ -4986,6 +5051,9 @@ if (av && (!existingImg || existingImg.src !== bestUrl)) {
                     startTime: now,
                     endTime: now + dur
                 });
+                if (typeof onRequest === 'function') onRequest(req);
+                if (!req) return 0;
+                const r = await req;
                 if (r.status !== 200) return 0;
                 const d = JSON.parse(r.responseText);
                 return typeof d.awardedXp === 'number' ? d.awardedXp : 0;
