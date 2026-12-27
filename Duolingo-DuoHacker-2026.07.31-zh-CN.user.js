@@ -52,7 +52,7 @@
 // @name:ur             Duolingo DuoHacker
 
 // @namespace           https://github.com/DuoHacker/DuoHacker
-// @version             2026.07.31-zh.13
+// @version             2026.12.27-zh
 // @description         Duolingo 辅助工具——刷取 XP、宝石和连续学习记录，并在客户端解锁 Duolingo Max。
 // @description:vi      Công cụ hack Duolingo #1 - Farm XP, Gems, Streaks và mở khóa Duolingo Max miễn phí.
 // @description:zh-CN   最强 Duolingo 辅助工具 - 自动刷 XP、宝石、连胜，免费解锁 Duolingo Max。
@@ -2186,7 +2186,7 @@
 
 
             <div class="DH_HStack_Auto" style="justify-content:flex-end;">
-                <p class="DH_T2 DH_NoSel" id="DH_Version_Txt" style="color:rgb(var(--DH-blue));font-weight:700;cursor:pointer;">v2026.07.31-zh.13</p>
+                <p class="DH_T2 DH_NoSel" id="DH_Version_Txt" style="color:rgb(var(--DH-blue));font-weight:700;cursor:pointer;">v2026.12.27-zh</p>
             </div>
         </div>
 
@@ -4256,8 +4256,10 @@
 
         /* ── Changelog Popup -*/
         const _CHANGELOG = [{
-            version: '2026.07.31-zh.13',
+            version: '2026.12.27-zh',
             changes: [
+                '版本号改为日期制：每次更新使用当天日期 YYYY.MM.DD-zh（本次 2026.12.27-zh），不再追加 zh.N 序号',
+                '功能与上一版相同；之后每次更新由 tools/bump-version.mjs 自动写入当天版本号',
                 '修复经验任务到点不停：服务器核对连续 3 次没有确认新增经验时自动停止并说明原因，不再无限重刷',
                 '服务器核对缺少 totalXp 字段时按“无法核对”处理（接受本地计数），不再误当作 0 进度',
                 '点“停止”立即中止在途的故事提交请求；等待间隔改为每 200ms 检查停止标记，不再睡满整段延迟',

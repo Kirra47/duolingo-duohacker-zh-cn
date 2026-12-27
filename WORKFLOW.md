@@ -1,4 +1,6 @@
-# zh.13 工作流与实现边界
+# 2026.12.27-zh 工作流与实现边界
+
+版本号规则（2026-12-27 起）：每次更新使用当天日期 `YYYY.MM.DD-zh`（本次 `2026.12.27-zh`），不再追加 `zh.N` 序号；`node tools/bump-version.mjs` 会同步 `@version`、面板版本文本与 `_CHANGELOG` 首条（可带 `--note`），`tests/version.test.cjs` 校验三处一致与格式。历史条目里的 `zh.1`~`zh.13` 保持原样。
 
 zh.13 只改经验任务循环：`_farmXP` 增加服务器核对无进展保护——首次核对没有进展时给服务器 1.5 秒同步时间再核对最多 2 次，连续 3 次都没有确认新增经验就自动停止并提示（可能已达每日上限、账号受限或接口变更），不再无限重刷；核对响应缺少 `totalXp` 或请求失败时按“无法核对”处理，接受本地计数。点“停止”由 `_gm` 暴露的 `abort` 立即中止在途故事请求，`_xpPause` 每 200ms 检查 `_running`。`tests/xp-farm.test.cjs` 7 项覆盖。其余与 zh.12 相同。
 
@@ -50,7 +52,7 @@ zh.9 账号校验：本地仅因 JWT 无效、账号不匹配或到期而硬阻�
 ## 验证
 
 - `node --check Duolingo-DuoHacker-2026.07.31-zh-CN.user.js`
-- `node --test tests/*.test.cjs`（共 55 项；`tests/i18n-keys.test.cjs` 5 项校验三语键集合、语言项与 `_t()` 引用；`tests/xp-farm.test.cjs` 7 项校验经验任务循环）
+- `node --test tests/*.test.cjs`（共 58 项；`tests/i18n-keys.test.cjs` 5 项校验三语键集合、语言项与 `_t()` 引用；`tests/xp-farm.test.cjs` 7 项校验经验任务循环；`tests/version.test.cjs` 3 项校验日期制版本号）
 - `tests/browser-smoke.cjs` 使用独立 Chromium、完全模拟网络，验证导航、账号列表、面板边界、模式、只读扫描、空选择、范围失效、显式确认、失败文本安全、任务互斥和即时取消。
 - 截图中的账号和头像为模拟数据，不是真实服务端验证。
 
